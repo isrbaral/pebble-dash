@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import reports · Pebble</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a0a14;color:#eeeef7;font:16px/1.55 system-ui}main{max-width:680px;margin:8vh auto;padding:24px}a{color:#64ddd0;text-underline-offset:4px}h1{font-size:clamp(30px,6vw,42px);letter-spacing:-.04em;margin:32px 0 6px;line-height:1.15}p{color:#c1c1d5}section{margin:28px 0;padding:24px;border:1px solid #36364c;background:#171728;border-radius:14px}input{display:block;width:100%;margin:14px 0 22px;color:#ddd}button,::file-selector-button{padding:12px 18px;border:0;border-radius:7px;background:#61dace;color:#101624;font:bold 15px system-ui;cursor:pointer}::file-selector-button{background:#35354d;color:white;margin-right:12px}button:disabled{opacity:.45;cursor:default}output{display:block;margin:16px 0;white-space:pre-line}small{color:#bdbdd4}h2{font-size:19px}
+</style><main><a href="/">← Shipping dashboard</a><h1>Import shipping reports</h1>
+<p>Select one or more JSON exports from the r/pebble shipping thread. Reports missing from these files stay on the dashboard.</p>
+<section><label for="files"><b>Reddit exports</b></label>
+<input id="files" type="file" multiple accept=".json,application/json">
+<small>Files are parsed locally. Only matching reports are sent for preview. Publishing makes their Reddit usernames, comment text and shipping details public.</small>
+<output role="status" id="result">Choose files to preview changes.</output>
+<button id="publish" disabled>Publish changes</button></section>
+<h2>Get a fresh export</h2><p>Open <a target="_blank" rel="noopener" href="https://www.reddit.com/r/pebble/comments/1sjk3c7/shipping_mega_thread.json?sort=new&amp;limit=500&amp;depth=1&amp;raw_json=1">newest comments</a> and save the JSON file. For more coverage, also save <a target="_blank" rel="noopener" href="https://www.reddit.com/r/pebble/comments/1sjk3c7/shipping_mega_thread.json?sort=top&amp;limit=500&amp;depth=1&amp;raw_json=1">top comments</a>. Reddit may omit comments in either view.</p>
+</main><script type="module">
+/*PARSER*/
+const input=document.querySelector('#files'), out=document.querySelector('#result'), publish=document.querySelector('#publish');
+let pending;
+async function send(data){
+ const r=await fetch('/admin',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ if(!r.ok) throw Error(r.status===409?'Reports changed. Select your files again.':'Import failed. Check the files or reload to sign in again.');
+ return r.json();
+}
+input.onchange=async()=>{
+ publish.disabled=true; pending=null;
+ if(!input.files.length)return;
+ input.disabled=true;out.textContent='Reading exports…';
+ try{
+  const rows=new Map(), missing=new Set();
+  for(const file of input.files){
+   if(file.size>25000000) throw Error('Choose files smaller than 25 MB each.');
+   const j=JSON.parse(await file.text());
+   if(j[0]?.data?.children?.[0]?.data?.id!=='1sjk3c7'||!Array.isArray(j[1]?.data?.children))throw Error('Choose a JSON export of the Pebble shipping megathread.');
+   for(const node of j[1].data.children){
+    if(node.kind==='more')for(const id of node.data.children||[])missing.add(id);
+    if(node.kind==='t1'&&node.data.parent_id==='t3_1sjk3c7'){
+     const old=rows.get(node.data.id);
+     if(!old||Number(node.data.edited||0)>=Number(old.data.edited||0))rows.set(node.data.id,node);
+    }
+   }
+  }
+  for(const id of rows.keys())missing.delete(id);
+  const entries=parseRedditThread([{data:{children:[{data:{id:'1sjk3c7'}}]}},{data:{children:[...rows.values()]}}]).entries;
+  if(!entries.length)throw Error('No matching top-level shipping reports found.');
+  const preview=await send({entries,action:'preview'});
+  out.textContent=rows.size+' top-level comments · '+entries.length+' reports\n'+preview.add+' new · '+preview.update+' updated · '+preview.total+' total after import'+(missing.size?'\nPartial export. Reddit lists '+missing.size+' more comment IDs.':'');
+  pending={entries,action:'publish',version:preview.version};
+  publish.disabled=!(preview.add||preview.update);
+ }catch(e){out.textContent=e instanceof SyntaxError?'Invalid JSON. Save the Reddit response as JSON.':e.message;input.value=''}
+ finally{input.disabled=false}
+};
+publish.onclick=async()=>{
+ publish.disabled=true;input.disabled=true;
+ try{const r=await send(pending);out.textContent='Published '+r.total+' reports. Allow a minute for the dashboard to refresh.'}
+ catch(e){out.textContent=e.message}
+ finally{pending=null;input.value='';input.disabled=false}
+};
+</script></html>

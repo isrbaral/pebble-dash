@@ -1,3 +1,4 @@
+import { admin } from './admin.js';
 import page from './index.html';
 import css from './styles.css';
 import client from './script.js.txt';
@@ -149,6 +150,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    if (url.pathname === '/admin' || url.pathname === '/admin/') return admin(request,env);
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders });
     }

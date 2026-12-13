@@ -5,7 +5,7 @@ workers_dev = false
 routes = [{ pattern = "pebble.urnab.com", custom_domain = true }]
 
 [build]
-command = """node -e "require('node:fs').copyFileSync('script.js','script.js.txt')" """
+command = "node build.mjs"
 
 [[rules]]
 type = "Text"
