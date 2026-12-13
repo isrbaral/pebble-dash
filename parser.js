@@ -617,8 +617,10 @@ function inferStatus(entry, lines, text, confirmDate, shippingDate, arrivalDate)
 }
 
 function normalizeEntry(entry) {
-  const lines = cleanLines(entry.body);
-  const text = cleanBodyText(entry.body);
+  // Correct the common field typo for parsing only, preserving the original comment.
+  const body = (entry.body || '').replace(/\bshopped(?=\s*[:\-–—]|\s+(?:yes|no|pending|tbd)\b)/gi, 'shipped');
+  const lines = cleanLines(body);
+  const text = cleanBodyText(body);
   const createdYear = entry.created ? new Date(entry.created).getUTCFullYear() : null;
   const fallbackYear = createdYear >= 2025 && createdYear <= 2027 ? createdYear : null;
   const country = inferCountry(entry, lines, text);
