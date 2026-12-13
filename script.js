@@ -123,7 +123,9 @@ function renderPostInfo() {
   const parts = ['r/pebble'];
   if (post && post.created) parts.push(`posted ${new Date(post.created).toLocaleDateString()}`);
   parts.push(`${entries.length} reports ingested`);
-  if (dataSource === 'live') {
+  if (dataSource === 'snapshot') {
+    parts.push('Historical snapshot · ' + new Date(dataGeneratedAt).toLocaleDateString() + ' · live updates unavailable');
+  } else if (dataSource === 'live') {
     parts.push(dataGeneratedAt ? `last refreshed at ${new Date(dataGeneratedAt).toLocaleString()}` : 'live data loaded');
   } else {
     parts.push(dataSource === 'loading' ? (loadingMessage || 'fetching parsed data...') : 'offline');
@@ -845,7 +847,7 @@ async function init() {
     post = live.post;
     entries = enrichEntries(live.entries);
     dataGeneratedAt = live.generatedAt || null;
-    dataSource = 'live';
+    dataSource = live.backup || live.fallback || Date.now() - Date.parse(dataGeneratedAt) > 3600000 ? 'snapshot' : 'live';
     setLoadingStatus('');
     expandedRows.clear();
     renderFilterChips();

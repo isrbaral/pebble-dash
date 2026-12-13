@@ -11,8 +11,7 @@ import { loadRedditData, THREAD_URL } from './reddit.js';
 
 const CACHE_KEY = 'reports:v1';
 const CACHE_TTL_SECONDS = 10 * 60;
-const CACHE_STALE_SECONDS = 60 * 60;
-const KV_CACHE_TTL_SECONDS = CACHE_STALE_SECONDS + CACHE_TTL_SECONDS;
+const CACHE_STALE_SECONDS = 3600;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -83,9 +82,7 @@ async function readCachedRecord(request, env) {
 
 async function writeCachedRecord(record, request, env) {
   if (env.REPORTS_CACHE) {
-    await env.REPORTS_CACHE.put(CACHE_KEY, JSON.stringify(record), {
-      expirationTtl: KV_CACHE_TTL_SECONDS
-    });
+    await env.REPORTS_CACHE.put(CACHE_KEY, JSON.stringify(record));
     return;
   }
 
@@ -94,6 +91,7 @@ async function writeCachedRecord(record, request, env) {
 
 async function refreshReports(env, request = new Request('https://pebble-cache.local/api/reports')) {
   const payload = await buildPayload(env);
+  if (!payload.entries?.length) throw new Error('No reports received');
   const record = cacheRecord(payload);
   await writeCachedRecord(record, request, env);
   return record;
@@ -102,7 +100,7 @@ async function refreshReports(env, request = new Request('https://pebble-cache.l
 async function handleReports(request, env, ctx) {
   const cached = await readCachedRecord(request, env);
   if (cached?.payload) {
-    if (!isFresh(cached)) {
+    if (!env.REPORTS_CACHE && !isFresh(cached)) {
       ctx.waitUntil(refreshReports(env, request));
     }
     return jsonResponse(cached.payload, {
