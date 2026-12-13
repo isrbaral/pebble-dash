@@ -1,3 +1,12 @@
+import page from './index.html';
+import css from './styles.css';
+import client from './script.js.txt';
+const assets = new Map([
+  ['/', [page, 'text/html']],
+  ['/index.html', [page, 'text/html']],
+  ['/styles.css', [css, 'text/css']],
+  ['/script.js', [client, 'application/javascript']]
+]);
 import { loadRedditData, THREAD_URL } from './reddit.js';
 
 const CACHE_KEY = 'reports:v1';
@@ -128,11 +137,17 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
 
+    const asset = assets.get(url.pathname);
+    if (asset && ['GET','HEAD'].includes(request.method)) {
+      return new Response(request.method === 'HEAD' ? null : asset[0], {
+        headers: { 'Content-Type': asset[1] + '; charset=utf-8' }
+      });
+    }
     if (request.method !== 'GET') {
       return jsonResponse({ error: 'Method not allowed' }, { status: 405 });
     }
 
-    if (url.pathname === '/' || url.pathname === '/api/reports') {
+    if (url.pathname === '/api/reports') {
       try {
         return await handleReports(request, env, ctx);
       } catch (error) {

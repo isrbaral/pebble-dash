@@ -1,10 +1,20 @@
-name = "pebble-shipping-data"
+name = "pebble-dash"
 main = "worker.js"
 compatibility_date = "2026-05-23"
+workers_dev = false
+routes = [{ pattern = "pebble.urnab.com", custom_domain = true }]
+
+[build]
+command = """node -e "require('node:fs').copyFileSync('script.js','script.js.txt')" """
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html", "**/*.css", "**/*.txt"]
+fallthrough = true
 
 [triggers]
 crons = [ "*/15 * * * *" ]
 
 [[kv_namespaces]]
 binding = "REPORTS_CACHE"
-id = "581acc5c08d54387b925e696ccdba514"
+id = "34dc5e1e78dd4e3b834575740f6cb2e5"

@@ -5,7 +5,7 @@ const THREAD_PATH = '/r/pebble/comments/1sjk3c7/shipping_mega_thread';
 const REDDIT_ORIGINS = ['https://www.reddit.com', 'https://old.reddit.com'];
 const MORECHILDREN_BATCH = 100;
 const REDDIT_PAGE_DELAY_MS = 1000;
-const DEFAULT_USER_AGENT = 'Mozilla/5.0 (compatible; pebble-shipping-dashboard/1.0; +https://pebble-api.o-0.dev)';
+const DEFAULT_USER_AGENT = 'Mozilla/5.0 (compatible; pebble-shipping-dashboard/1.0; +https://pebble.urnab.com)';
 
 const STATUS_RANK = { Shipped: 3, Confirmed: 2, Waiting: 1, Unknown: 0 };
 
