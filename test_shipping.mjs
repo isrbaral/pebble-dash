@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { normalizeEntry } from './parser.js';
 
 for (const [field, expected] of [
+  ['Shipped: -', 'Waiting'],
+  ['Shipped: –', 'Waiting'],
+  ['Shipped: —', 'Waiting'],
+  ['Shipped: 2026-05-12', 'Shipped'],
   ['Shopped: No', 'Waiting'],
   ['SHOPPED: Yes', 'Shipped'],
   ['Shopped: May 12, 2026', 'Shipped'],

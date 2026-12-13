@@ -568,7 +568,8 @@ function linesWithoutNegativeShippingUpdates(lines) {
 }
 
 function inferStatus(entry, lines, text, confirmDate, shippingDate, arrivalDate) {
-  const shippingNegative = hasNegativeFieldValue(lines, 'shipped|shipping');
+  const shippingNegative = hasNegativeFieldValue(lines, 'shipped|shipping') ||
+    lines.some(line => /^[-–—]$/.test(getFieldValue(line, 'shipped|shipping')));
   const deliveryNegative = hasNegativeFieldValue(lines, 'delivered|arrived|arrival');
   const confirmationNegative = hasNegativeFieldValue(lines, 'confirmation|confirmed|confirm');
   const shippingPositive = hasPositiveFieldValue(lines, 'shipped|shipping');
