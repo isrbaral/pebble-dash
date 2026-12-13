@@ -59,8 +59,25 @@ function internalCacheResponse(record) {
 }
 
 async function buildPayload(env) {
+  const { REDDIT_CLIENT_ID: id, REDDIT_CLIENT_SECRET: secret, REDDIT_USER_AGENT: agent } = env;
+  if (!id || !secret || !agent) throw new Error('Reddit OAuth is not configured');
+  const response = await fetch('https://www.reddit.com/api/v1/access_token', {
+    method: 'POST', redirect: 'error',
+    headers: {
+      Authorization: 'Basic ' + btoa(id + ':' + secret),
+      'User-Agent': agent,
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: 'grant_type=client_credentials'
+  });
+  if (!response.ok) throw new Error('Reddit authentication failed: ' + response.status);
+  const { access_token: token } = await response.json();
+  if (!token) throw new Error('Missing Reddit access token');
   const data = await loadRedditData({
-    fetcher: fetch,
+    fetcher: (url, options) => {
+      if (new URL(url).origin !== 'https://oauth.reddit.com') throw new Error('Invalid API origin');
+      return fetch(url, { redirect: 'error', headers: { ...options.headers, Authorization: 'Bearer ' + token } });
+    },
     delayMs: 1000,
     userAgent: env.REDDIT_USER_AGENT
   });
@@ -120,6 +137,7 @@ async function handleScheduled(env) {
     return;
   }
 
+  if (!env.REDDIT_CLIENT_ID || !env.REDDIT_CLIENT_SECRET || !env.REDDIT_USER_AGENT) return;
   await refreshReports(env);
 }
 

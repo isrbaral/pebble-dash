@@ -2,7 +2,7 @@ import { normalizeEntry, isLikelyReport } from './parser.js';
 
 export const THREAD_URL = 'https://www.reddit.com/r/pebble/comments/1sjk3c7/shipping_mega_thread';
 const THREAD_PATH = '/r/pebble/comments/1sjk3c7/shipping_mega_thread';
-const REDDIT_ORIGINS = ['https://www.reddit.com', 'https://old.reddit.com'];
+const REDDIT_ORIGINS = ['https://oauth.reddit.com'];
 const MORECHILDREN_BATCH = 100;
 const REDDIT_PAGE_DELAY_MS = 1000;
 const DEFAULT_USER_AGENT = 'Mozilla/5.0 (compatible; pebble-shipping-dashboard/1.0; +https://pebble.urnab.com)';
@@ -143,7 +143,7 @@ async function fetchRedditPage(after, fetcher, options) {
   });
   if (after) params.set('after', after);
 
-  return fetchRedditJson(fetcher, `${THREAD_PATH}.json`, params, options);
+  return fetchRedditJson(fetcher, `/comments/1sjk3c7`, params, options);
 }
 
 async function fetchAllTopLevelCommentPages({ fetcher, onProgress, delayMs, userAgent }) {
@@ -200,14 +200,9 @@ async function expandTopLevelMoreChildren(linkId, initialChildren, { fetcher, on
       children: ids.join(','),
       raw_json: '1'
     });
-    let data = null;
-    try {
-      data = await fetchRedditJson(fetcher, '/api/morechildren.json', params, redditOptions);
-    } catch (error) {
-      console.warn(`${error instanceof Error ? error.message : String(error)}; keeping ${out.length} top-level comments fetched so far`);
-      break;
-    }
-    const things = data?.json?.data?.things || [];
+    const data = await fetchRedditJson(fetcher, '/api/morechildren', params, redditOptions);
+    const things = data?.json?.data?.things;
+    if (!Array.isArray(things) || data.json.errors?.length) throw new Error('Incomplete Reddit comments');
     for (const thing of things) {
       if (thing.kind === 't1' && thing.data?.parent_id === linkId) {
         out.push(thing);
