@@ -150,7 +150,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
-    if (url.pathname === '/admin' || url.pathname === '/admin/') return admin(request,env);
+    if (url.pathname === '/admin' || url.pathname === '/admin/') return admin(request,env,ctx);
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders });
     }

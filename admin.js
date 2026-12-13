@@ -7,7 +7,8 @@ const parse = s => JSON.parse(new TextDecoder().decode(decode(s)));
 
 async function authorized(request) {
   try {
-    const token = request.headers.get('Cf-Access-Jwt-Assertion');
+    const token = request.headers.get('Cf-Access-Jwt-Assertion') ||
+      request.headers.get('Cookie')?.match(/(?:^|;\s*)CF_Authorization=([^;]+)/)?.[1];
     if (!token || token.split('.').length !== 3) return false;
     const [header, body, signature] = token.split('.');
     const h = parse(header), claims = parse(body), now = Date.now()/1000;
@@ -16,7 +17,7 @@ async function authorized(request) {
     const certs = await fetch(issuer+'/cdn-cgi/access/certs',{redirect:'error'});
     const jwk = (await certs.json()).keys.find(k=>k.kid===h.kid);
     const key = await crypto.subtle.importKey('jwk',jwk,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
-    return crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(signature),new TextEncoder().encode(header+'.'+body));
+    return await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(signature),new TextEncoder().encode(header+'.'+body));
   } catch { return false; }
 }
 
@@ -55,8 +56,13 @@ export function merge(old, incoming) {
 }
 
 const headers={'Cache-Control':'private, no-store','X-Frame-Options':'DENY','X-Content-Type-Options':'nosniff'};
-export async function admin(request,env) {
-  if(new URL(request.url).origin!==origin || !await authorized(request))return new Response('Forbidden',{status:403,headers});
+export async function admin(request,env,ctx) {
+  if(new URL(request.url).origin!==origin)return new Response('Invalid admin host',{status:403,headers});
+  const access = ctx?.access;
+  const allowed = access ? access.aud === audience : await authorized(request);
+  if(!allowed) return new Response(access ?
+    'Access session is for another application (A1). Sign in again at /admin.' :
+    'No verified Access session (A2). Sign in again at /admin.',{status:403,headers});
   if(request.method==='GET')return new Response(html,{headers:{...headers,'Content-Type':'text/html; charset=utf-8',
     'Content-Security-Policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"}});
   if(request.method!=='POST'||request.headers.get('Origin')!==origin||request.headers.get('Content-Type')!=='application/json')
